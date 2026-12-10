@@ -1,0 +1,17 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: slack-query-bot-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: query_bot
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: userpass
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-slack-query-bot-data:/var/lib/postgresql/data
+
+
+volumes:
+  postgres-slack-query-bot-data:
