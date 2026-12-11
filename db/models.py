@@ -3,7 +3,7 @@ from datetime import datetime
 from sqlalchemy.orm import Mapped, mapped_column
 from pgvector.sqlalchemy import VECTOR
 from db.db import Base
-from sqlalchemy import func, DateTime, Text, Integer
+from sqlalchemy import func, DateTime, Text, Integer, UniqueConstraint, Index, Boolean
 
 
 class Document(Base):
@@ -19,4 +19,19 @@ class Chunk(Base):
     sequence_number: Mapped[int] = mapped_column(Integer)
     content: Mapped[str] = mapped_column(Text)
     vector_content: Mapped[list[float]] = mapped_column(VECTOR(768))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+class Message(Base):
+    __tablename__ = "messages"
+    __table_args__ = (
+        UniqueConstraint("channel_id", "ts"),
+        Index("ix_messages_user_thread", "channel_id", "thread_ts", "user_id"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    text: Mapped[str] = mapped_column(Text)
+    channel_id: Mapped[str] = mapped_column(Text)
+    thread_ts: Mapped[str] = mapped_column(Text)
+    ts: Mapped[str] = mapped_column(Text)
+    user_id: Mapped[str] = mapped_column(Text)
+    processed: Mapped[bool] = mapped_column(Boolean)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

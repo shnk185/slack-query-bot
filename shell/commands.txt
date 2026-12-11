@@ -1,0 +1,2 @@
+sudo vim /opt/homebrew/etc/nginx/nginx.conf
+sudo nginx -s reload

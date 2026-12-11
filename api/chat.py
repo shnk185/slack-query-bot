@@ -13,6 +13,6 @@ router = APIRouter(prefix="/chat", tags=["chunks"])
 @router.post("")
 async def chat(chat_request: ChatRequest, request: Request, db: AsyncSession = Depends(get_db)):
     logging.info(f"received chat query {chat_request.query}")
-    response = await service.chat.fetch_chat_response(chat_request.query, request.app.state.ollama_client, db)
+    response = await service.chat.fetch_chat_response(chat_request.query, request.app.state.http_client, db)
     logging.info(f"scheduled recreate chunks")
     return response

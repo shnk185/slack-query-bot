@@ -9,9 +9,9 @@ async def chat(query : str, retrievals: list[str], client: httpx.AsyncClient):
     for i, chunk in enumerate(retrievals):
         messages.append({"role": "user", "content": f"rank {i} retrieval: {chunk}"})
     messages.append({"role": "user", "content": f"Query: {query}"})
-    r = await client.post(f"/api/chat",
+    r = await client.post(f"{OLLAMA_URL}/api/chat",
                       json= {"model": MODEL, "messages": messages, "stream": False, "think": True,"options":
-                          {"temperature": 0}},)
+                          {"temperature": 0}},timeout=httpx.Timeout(600.0, connect=5.0))
     r.raise_for_status()
     raw_response = r.json()["message"]["content"].strip()
     print(raw_response)
