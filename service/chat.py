@@ -1,0 +1,22 @@
+import httpx
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+import service.embedding_ai
+import service.chat_ai
+from db.models import Chunk
+
+
+async def fetch_chat_response(chat_request: str, client: httpx.AsyncClient, db: AsyncSession):
+    query_vector = await service.embedding_ai.fetch_embedding(chat_request, client)
+    result = await db.scalars(
+        select(Chunk).order_by(Chunk.vector_content.cosine_distance(query_vector)).limit(5)
+    )
+    chunks = result.all()
+    retrievals = [chunk.content for chunk in chunks]
+    print(retrievals)
+
+    if not chunks:
+        return "I couldn't find documentation to answer that"
+
+    return await service.chat_ai.chat(chat_request, retrievals, client,)
