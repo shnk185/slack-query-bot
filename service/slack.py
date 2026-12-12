@@ -5,9 +5,15 @@ import time
 
 import httpx
 from fastapi import Request
+from sqlalchemy import select, Numeric, cast
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.background import BackgroundTasks
 
+from db.db import SessionLocal
 from db.models import Message
+from schemas.chat import ChatMessage
+
+import service.chat
 
 SLACK_SIGNING_SECRET = os.environ.get("SLACK_SIGNING_SECRET")
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
@@ -37,7 +43,7 @@ async def verify_webhook_payload(request: Request):
 async def handle_verify_url(body: dict):
     return {"challenge":body["challenge"]}
 
-async def handle_message(body: dict, bot_user_id: str, db: AsyncSession):
+async def handle_message(body: dict, bot_user_id: str, db: AsyncSession, background_tasks: BackgroundTasks, client: httpx.AsyncClient):
     event = body["event"]
     if "text" in event and bot_user_id in event["text"]:
         text = event["text"].replace(f"<@{bot_user_id}>", "")
@@ -53,11 +59,61 @@ async def handle_message(body: dict, bot_user_id: str, db: AsyncSession):
         await db.flush()
         await db.commit()
         logging.info(f"saved message with id {message.id} in db")
+        background_tasks.add_task(respond_to_user, message.id, bot_user_id, client)
         return ""
     return ""
 
+async def fetch_conversation(bot_user_id: str, message_id: int) -> list[ChatMessage]:
+    async with SessionLocal() as db:
+        message = await db.get(Message, message_id)
+        if message is None:
+            return []
 
-async def process_webhook(request: Request, db: AsyncSession):
+        stmt = (select(Message)
+                .where(
+            Message.channel_id == message.channel_id,
+            Message.thread_ts == message.thread_ts,
+            Message.user_id.in_([message.user_id, bot_user_id]),
+        ).order_by(cast(Message.ts, Numeric(20, 6)).asc()))
+        history = (await db.scalars(stmt)).all()
+
+    logging.info(f"fetched chat of length {len(history)} for message_id: {message_id}")
+    return [ChatMessage(text=item.text, channel_id=item.channel_id,
+                        thread_ts=item.thread_ts, ts=item.ts,
+                        user_id=item.user_id) for item in history]
+
+
+async def post_message_to_chat(response: str, conversation: list[ChatMessage], client: httpx.AsyncClient, bot_user_id: str):
+    channel_id = conversation[0].channel_id
+    thread_ts = conversation[0].thread_ts
+    if not BOT_TOKEN:
+        raise ValueError("bot token not present")
+
+    r = await client.post("https://slack.com/api/chat.postMessage",
+                          json={"channel":channel_id, "thread_ts": thread_ts, "markdown_text": response},
+                          headers={"Authorization": "Bearer " + BOT_TOKEN})
+    r.raise_for_status()
+    logging.info(f"slack post message response {r.json()}")
+    resp = r.json()
+    return Message(text=resp["message"]["text"], channel_id=resp["channel"], thread_ts=thread_ts, ts=resp["ts"], user_id=bot_user_id, processed=True)
+
+
+async def save_chat_response(chat_response: Message):
+    async with SessionLocal() as db:
+        db.add(chat_response)
+        await db.flush()
+        await db.commit()
+        logging.info(f"slack chat response with id {chat_response.id} saved")
+
+
+async def respond_to_user(message_id: int, bot_user_id: str, client: httpx.AsyncClient):
+    conversation = await fetch_conversation(bot_user_id, message_id)
+    response = await service.chat.generate_chat_response(conversation, client, bot_user_id)
+    chat_response = await post_message_to_chat(response, conversation, client, bot_user_id)
+    await save_chat_response(chat_response)
+
+
+async def process_webhook(request: Request, db: AsyncSession, background_tasks: BackgroundTasks):
     body = await request.json()
     print(body)
     payload_type = body["type"]
@@ -66,7 +122,7 @@ async def process_webhook(request: Request, db: AsyncSession):
         return await handle_verify_url(body)
     elif "event_callback" == payload_type:
         if "event" in body and "type" in body["event"] and "message" == body["event"]["type"]:
-            return await handle_message(body, request.app.state.bot_user_id, db)
+            return await handle_message(body, request.app.state.bot_user_id, db, background_tasks, request.app.state.http_client)
     return ""
 
 
