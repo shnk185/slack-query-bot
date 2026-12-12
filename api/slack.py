@@ -5,7 +5,7 @@ from starlette.background import BackgroundTasks
 import service.slack
 from db.db import get_db
 
-router = APIRouter(prefix="/slack", tags=["documents"])
+router = APIRouter(prefix="/slack", tags=["slack"])
 
 @router.post("/webhook")
 async def receive_webhook(request: Request, background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db)):

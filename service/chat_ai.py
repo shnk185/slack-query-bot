@@ -34,7 +34,7 @@ async def chat_thread(chat : list[ChatMessage], retrievals: list[str], client: h
             content = "message by user: "
         messages.append({"role": "user", "content": content + message.text})
 
-    messages.append({"role": "user", "content": f"Current User Query: {chat[-1]}"})
+    messages.append({"role": "user", "content": f"Current User Query: {chat[-1].text}"})
     r = await client.post(f"{OLLAMA_URL}/api/chat",
                       json= {"model": MODEL, "messages": messages, "stream": False, "think": True,"options":
                           {"temperature": 0}},timeout=httpx.Timeout(600.0, connect=5.0))

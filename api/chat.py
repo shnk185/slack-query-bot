@@ -8,7 +8,7 @@ from db.db import get_db
 from schemas.chat import ChatRequest
 import service.chat
 
-router = APIRouter(prefix="/chat", tags=["chunks"])
+router = APIRouter(prefix="/chat", tags=["chat"])
 
 @router.post("")
 async def chat(chat_request: ChatRequest, request: Request, db: AsyncSession = Depends(get_db)):
