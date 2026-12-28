@@ -8,6 +8,12 @@ from api.chat import router as chat_router
 from api.slack import router as slack_router
 from service.slack import whoami
 
+import logging
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s"
+)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

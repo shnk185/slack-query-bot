@@ -14,6 +14,9 @@ from db.models import Message
 from schemas.chat import ChatMessage
 
 import service.chat
+import service.chat_ai
+import tool.tool_expose
+from tool import tool_expose
 
 SLACK_SIGNING_SECRET = os.environ.get("SLACK_SIGNING_SECRET")
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
@@ -59,7 +62,7 @@ async def handle_message(body: dict, bot_user_id: str, db: AsyncSession, backgro
         await db.flush()
         await db.commit()
         logging.info(f"saved message with id {message.id} in db")
-        background_tasks.add_task(respond_to_user, message.id, bot_user_id, client)
+        background_tasks.add_task(respond_to_user, message.id, bot_user_id, user, client)
         return ""
     return ""
 
@@ -106,11 +109,18 @@ async def save_chat_response(chat_response: Message):
         logging.info(f"slack chat response with id {chat_response.id} saved")
 
 
-async def respond_to_user(message_id: int, bot_user_id: str, client: httpx.AsyncClient):
+async def respond_to_user(message_id: int, bot_user_id: str, user_id: str, client: httpx.AsyncClient):
     conversation = await fetch_conversation(bot_user_id, message_id)
-    response = await service.chat.generate_chat_response(conversation, client, bot_user_id)
-    chat_response = await post_message_to_chat(response, conversation, client, bot_user_id)
-    await save_chat_response(chat_response)
+    tool_calls = []
+    while True:
+        llm_response = await service.chat_ai.chat_thread(conversation, tool_calls, client, bot_user_id, str(await tool_expose.get_all_tool_definition()))
+        if llm_response["tools"] is not None:
+            for tool_call in llm_response["tools"]:
+                tool_calls.append({"tool": tool_call, "response": await tool.tool_expose.call_tool(tool_call, user_id, client)})
+        if llm_response["message"] is not None:
+            chat_response = await post_message_to_chat(llm_response["message"], conversation, client, bot_user_id)
+            await save_chat_response(chat_response)
+            break
 
 
 async def process_webhook(request: Request, db: AsyncSession, background_tasks: BackgroundTasks):
