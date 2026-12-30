@@ -1,4 +1,5 @@
 import hmac
+import json
 import logging
 import os
 import time
@@ -13,7 +14,6 @@ from db.db import SessionLocal
 from db.models import Message
 from schemas.chat import ChatMessage
 
-import service.chat
 import service.chat_ai
 import tool.tool_expose
 from tool import tool_expose
@@ -111,16 +111,25 @@ async def save_chat_response(chat_response: Message):
 
 async def respond_to_user(message_id: int, bot_user_id: str, user_id: str, client: httpx.AsyncClient):
     conversation = await fetch_conversation(bot_user_id, message_id)
-    tool_calls = []
+    tools = await tool_expose.get_all_tool_definition()
+    exchange = []
+    seen = {}
     while True:
-        llm_response = await service.chat_ai.chat_thread(conversation, tool_calls, client, bot_user_id, str(await tool_expose.get_all_tool_definition()))
-        if llm_response["tools"] is not None:
-            for tool_call in llm_response["tools"]:
-                tool_calls.append({"tool": tool_call, "response": await tool.tool_expose.call_tool(tool_call, user_id, client)})
-        if llm_response["message"] is not None:
-            chat_response = await post_message_to_chat(llm_response["message"], conversation, client, bot_user_id)
+        llm_response = await service.chat_ai.chat_thread(conversation, client, bot_user_id, tools, exchange)
+        exchange.append(llm_response)
+        calls = llm_response.get("tool_calls") or []
+        if not calls:
+            text = llm_response.get("content") or "I couldn't complete that request. Please try again."
+            chat_response = await post_message_to_chat(text, conversation, client, bot_user_id)
             await save_chat_response(chat_response)
             break
+        for call in calls:
+            function = call["function"]
+            name = function["name"]
+            key = json.dumps({"name": name, "arguments": function.get("arguments") or {}}, sort_keys=True)
+            if key not in seen:
+                seen[key] = await tool_expose.call_tool(call, user_id, client)
+            exchange.append({"role": "tool", "tool_name": name, "content": json.dumps(seen[key], default=str)})
 
 
 async def process_webhook(request: Request, db: AsyncSession, background_tasks: BackgroundTasks):

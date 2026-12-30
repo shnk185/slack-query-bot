@@ -17,9 +17,6 @@ async def get_all_chunk_ids(db: AsyncSession) -> list[int]:
 
 
 async def refresh_chunks(db: AsyncSession, client: httpx.AsyncClient):
-    # load the documents one by one
-    # chunk using method
-    # save in db with one column as text and other as some embedding
     list_ids = await get_all_chunk_ids(db)
     for doc_id in list_ids:
         doc = await db.get(Document, doc_id)

@@ -26,3 +26,19 @@ async def execute(query: str, client: httpx.AsyncClient):
         return ["I couldn't find documentation to answer that"]
 
     return {"retrievals": retrievals}
+
+
+TOOL_SCHEMA = {
+    "type": "function",
+    "function": {
+        "name": TOOL_NAME,
+        "description": TOOL_DESCRIPTION,
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "search query string"},
+            },
+            "required": ["query"]
+        }
+    }
+}

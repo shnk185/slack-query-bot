@@ -4,7 +4,6 @@ from fastapi import FastAPI
 import httpx
 from api.document import router as document_router
 from api.chunk import router as chunk_router
-from api.chat import router as chat_router
 from api.slack import router as slack_router
 from service.slack import whoami
 
@@ -25,7 +24,6 @@ app = FastAPI(lifespan=lifespan)
 
 app.include_router(document_router, prefix="/api")
 app.include_router(chunk_router, prefix="/api")
-app.include_router(chat_router, prefix="/api")
 app.include_router(slack_router, prefix="/api")
 
 
