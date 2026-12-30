@@ -35,3 +35,23 @@ class Message(Base):
     user_id: Mapped[str] = mapped_column(Text)
     processed: Mapped[bool] = mapped_column(Boolean)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SlackConversationMapping(Base):
+    __tablename__ = "slack_conversation_mapping"
+    __table_args__ = (
+        UniqueConstraint("channel_id", "thread_ts", "user_id"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    channel_id: Mapped[str] = mapped_column(Text)
+    thread_ts: Mapped[str] = mapped_column(Text)
+    user_id: Mapped[str] = mapped_column(Text)
+    conversation_uuid: Mapped[str] = mapped_column(Text)
+
+
+class MessageBlock(Base):
+    __tablename__ = "message_blocks"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    message: Mapped[str] = mapped_column(Text)
+    conversation_uuid: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -12,13 +12,10 @@ import service.test_portal as test_portal
 
 async def test_fetch_gigs_once():
     history = [
-        ChatMessage(
-            text="what gigs are mine?",
-            channel_id="C1",
-            thread_ts="1.0",
-            ts="1.0",
-            user_id="user_id_1",
-        )
+        {
+            "role":"user",
+            "content": "what gigs are mine?"
+        }
     ]
     post_message = AsyncMock(return_value=None)
     portal_fetch_gigs = AsyncMock(
@@ -38,12 +35,12 @@ async def test_fetch_gigs_once():
             patch.object(slack.tool_expose.fetch_gigs, "execute", execute_spy),
             patch.object(test_portal, "fetch_slack_user", AsyncMock(return_value={"id": 3})),
             patch.object(test_portal, "fetch_gigs", portal_fetch_gigs),
-            patch.object(slack, "fetch_conversation", AsyncMock(return_value=history)),
+            patch.object(slack, "fetch_message_blocks", AsyncMock(return_value=history)),
             patch.object(slack, "post_message_to_chat", post_message),
             patch.object(slack, "save_chat_response", AsyncMock()),
             patch("builtins.print"),
         ):
-            await slack.respond_to_user(0, "B1", "user_id_1", client)
+            await slack.respond_to_user("channel_id", "thread_ts", "bot_user", "user_id_1", "conv_id_1", client)
 
     elapsed = time.monotonic() - started
     posted = post_message.await_args.args[0]
