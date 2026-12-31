@@ -8,6 +8,7 @@ import uuid
 import httpx
 from fastapi import Request
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTasks
 
@@ -154,7 +155,10 @@ async def process_webhook(request: Request, db: AsyncSession, background_tasks: 
         return await handle_verify_url(body)
     elif "event_callback" == payload_type:
         if "event" in body and "type" in body["event"] and "message" == body["event"]["type"]:
-            return await handle_message(body, request.app.state.bot_user_id, db, background_tasks, request.app.state.http_client)
+            try:
+                return await handle_message(body, request.app.state.bot_user_id, db, background_tasks, request.app.state.http_client)
+            except IntegrityError:
+                return ""
     return ""
 
 

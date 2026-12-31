@@ -9,14 +9,6 @@ from tool import fetch_gigs, fetch_orders, fetch_wallet_balance, wallet_withdraw
 async def get_all_tool_definition():
     return [tool.TOOL_SCHEMA for tool in [fetch_gigs, fetch_orders, fetch_wallet_balance, wallet_withdraw, search_company_documentation]]
 
-
-async def get_all_tools():
-    tools = {}
-    for tool in [fetch_gigs, fetch_orders, fetch_wallet_balance]:
-        tools[tool.TOOL_NAME] = tool
-    return tools
-
-
 async def call_tool(tool_call, user_id: str, client: httpx.AsyncClient):
     function = tool_call.get("function", {})
     name = function.get("name") or tool_call.get("name")

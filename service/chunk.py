@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import service.embedding_ai
+from db.db import SessionLocal
 from db.models import Document, Chunk
 
 CHUNK_CHAR_SIZE = 500
@@ -16,23 +17,24 @@ async def get_all_chunk_ids(db: AsyncSession) -> list[int]:
     return list(result.all())
 
 
-async def refresh_chunks(db: AsyncSession, client: httpx.AsyncClient):
-    list_ids = await get_all_chunk_ids(db)
-    for doc_id in list_ids:
-        doc = await db.get(Document, doc_id)
-        if doc is None:
-            raise ValueError("Doc does not exist")
+async def refresh_chunks(client: httpx.AsyncClient):
+    async with SessionLocal() as db:
+        list_ids = await get_all_chunk_ids(db)
+        for doc_id in list_ids:
+            doc = await db.get(Document, doc_id)
+            if doc is None:
+                raise ValueError("Doc does not exist")
 
-        chunks = await chunk_with_overlap(doc.content)
-        for i, chunk in enumerate(chunks):
-            vector = await service.embedding_ai.fetch_embedding(chunk, client)
-            chunk_data = Chunk(document_id=doc_id, sequence_number=i, content=chunk, vector_content=vector)
-            db.add(chunk_data)
-            await db.flush()
-            await db.commit()
-            logging.info(f"saved chunk: {chunk_data.id}")
+            chunks = await chunk_with_overlap(doc.content)
+            for i, chunk in enumerate(chunks):
+                vector = await service.embedding_ai.fetch_embedding(chunk, client)
+                chunk_data = Chunk(document_id=doc_id, sequence_number=i, content=chunk, vector_content=vector)
+                db.add(chunk_data)
+                await db.flush()
+                await db.commit()
+                logging.info(f"saved chunk: {chunk_data.id}")
 
-    logging.info("saved all chunks in db")
+        logging.info("saved all chunks in db")
 
 async def slide_buffer(buffer: list[str]):
     rev = buffer[::-1]
