@@ -34,7 +34,6 @@ class Message(Base):
     thread_ts: Mapped[str] = mapped_column(Text)
     ts: Mapped[str] = mapped_column(Text)
     user_id: Mapped[str] = mapped_column(Text)
-    processed: Mapped[bool] = mapped_column(Boolean)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

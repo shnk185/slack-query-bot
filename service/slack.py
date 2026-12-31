@@ -20,6 +20,7 @@ from tool import tool_expose
 SLACK_SIGNING_SECRET = os.environ.get("SLACK_SIGNING_SECRET")
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
 
+
 async def verify_webhook_payload(request: Request):
     timestamp = request.headers.get("X-Slack-Request-Timestamp")
     slack_signature = request.headers.get('x-slack-signature')
@@ -72,7 +73,7 @@ async def handle_message(body: dict, bot_user_id: str, db: AsyncSession, backgro
             thread_ts = event["ts"]
         ts = event["ts"]
         user = event["user"]
-        message = Message(text=text, channel_id=channel, thread_ts=thread_ts, ts=ts, user_id=user, processed=False)
+        message = Message(text=text, channel_id=channel, thread_ts=thread_ts, ts=ts, user_id=user)
         conversation_uuid = await fetch_slack_conversation_uuid(channel, thread_ts, user, db)
         message_block = MessageBlock(message=json.dumps({"role": "user", "content": text}), conversation_uuid=conversation_uuid)
         db.add(message)
@@ -95,7 +96,7 @@ async def post_message_to_chat(response: str, channel_id: str, thread_ts: str, c
     r.raise_for_status()
     logging.info(f"slack post message response {r.json()}")
     resp = r.json()
-    return Message(text=resp["message"]["text"], channel_id=resp["channel"], thread_ts=thread_ts, ts=resp["ts"], user_id=bot_user_id, processed=True)
+    return Message(text=resp["message"]["text"], channel_id=resp["channel"], thread_ts=thread_ts, ts=resp["ts"], user_id=bot_user_id)
 
 
 async def save_chat_response(chat_response: Message):
@@ -114,12 +115,14 @@ async def fetch_message_blocks(conversation_uuid: str):
     logging.info(f"fetched chat of length {len(history)} for conversation_uuid: {conversation_uuid}")
     return [json.loads(m.message) for m in history]
 
+
 async def persist_message_block(conversation_uuid: str, message: str):
     async with (SessionLocal() as db):
         message_block = MessageBlock(message=message, conversation_uuid=conversation_uuid)
         db.add(message_block)
         await db.flush()
         await db.commit()
+
 
 async def respond_to_user(channel_id: str, thread_ts: str, bot_user_id: str, user_id: str, conversation_uuid: str, client: httpx.AsyncClient):
     message_blocks = await fetch_message_blocks(conversation_uuid)

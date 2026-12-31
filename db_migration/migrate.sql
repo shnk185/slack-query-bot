@@ -20,7 +20,6 @@ CREATE TABLE IF NOT EXISTS messages (
     thread_ts TEXT NOT NULL,
     ts TEXT NOT NULL,
     user_id TEXT NOT NULL,
-    processed BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT uq_messages_channel_ts UNIQUE (channel_id, ts)
 );
