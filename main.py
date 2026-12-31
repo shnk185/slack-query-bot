@@ -22,6 +22,11 @@ async def lifespan(app: FastAPI):
         yield
 app = FastAPI(lifespan=lifespan)
 
+@app.middleware("http")
+async def log_requests(request, call_next):
+    print(f"{request.method} {request.url.path} UA={request.headers.get('user-agent')}")
+    return await call_next(request)
+
 app.include_router(document_router, prefix="/api")
 app.include_router(chunk_router, prefix="/api")
 app.include_router(slack_router, prefix="/api")

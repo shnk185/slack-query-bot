@@ -15,6 +15,7 @@ from starlette.background import BackgroundTasks
 import service.chat_ai
 from db.db import SessionLocal
 from db.models import Message, SlackConversationMapping, MessageBlock
+from service import agent_graph
 from tool import tool_expose
 
 SLACK_SIGNING_SECRET = os.environ.get("SLACK_SIGNING_SECRET")
@@ -127,26 +128,12 @@ async def persist_message_block(conversation_uuid: str, message: str):
 async def respond_to_user(channel_id: str, thread_ts: str, bot_user_id: str, user_id: str, conversation_uuid: str, client: httpx.AsyncClient):
     message_blocks = await fetch_message_blocks(conversation_uuid)
     tools = await tool_expose.get_all_tool_definition()
-    seen = {}
-    while True:
-        llm_response = await service.chat_ai.chat_thread(message_blocks, client, tools)
-        await persist_message_block(conversation_uuid, json.dumps(llm_response))
-        message_blocks.append(llm_response)
-        calls = llm_response.get("tool_calls") or []
-        if not calls:
-            text = llm_response.get("content") or "I couldn't complete that request. Please try again."
-            chat_response = await post_message_to_chat(text, channel_id, thread_ts, client, bot_user_id)
-            await save_chat_response(chat_response)
-            break
-        for call in calls:
-            function = call["function"]
-            name = function["name"]
-            key = json.dumps({"name": name, "arguments": function.get("arguments") or {}}, sort_keys=True)
-            if key not in seen:
-                seen[key] = await tool_expose.call_tool(call, user_id, client)
-            tool_message_block = {"role": "tool", "tool_name": name, "content": json.dumps(seen[key], default=str)}
-            await persist_message_block(conversation_uuid, json.dumps(tool_message_block))
-            message_blocks.append(tool_message_block)
+    graph = await agent_graph.build_agent_graph(client, tools, user_id, conversation_uuid, persist_message_block)
+    result = await graph.ainvoke({"messages": message_blocks, "seen": {}, "rounds": 0},
+                                 config={"configurable": {"thread_id": conversation_uuid}, "recursion_limit": 12})
+    text = result["messages"][-1].get("content") or "I couldn't complete that request. Please try again."
+    chat_response = await post_message_to_chat(text, channel_id, thread_ts, client, bot_user_id)
+    await save_chat_response(chat_response)
 
 
 async def process_webhook(request: Request, db: AsyncSession, background_tasks: BackgroundTasks):
