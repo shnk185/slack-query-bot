@@ -1,8 +1,7 @@
-import json
 import logging
+import os
 
 import httpx
-import os
 
 OLLAMA_URL = os.environ.get("OLLAMA_URL")
 MODEL = "gemma4:e2b"

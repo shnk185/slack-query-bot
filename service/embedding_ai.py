@@ -1,5 +1,6 @@
-import httpx
 import os
+
+import httpx
 
 OLLAMA_URL = os.environ.get("OLLAMA_URL")
 MODEL = "embeddinggemma-2:740m"

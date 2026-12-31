@@ -1,13 +1,13 @@
+import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
 import httpx
-from api.document import router as document_router
+from fastapi import FastAPI
+
 from api.chunk import router as chunk_router
+from api.document import router as document_router
 from api.slack import router as slack_router
 from service.slack import whoami
-
-import logging
 
 logging.basicConfig(
     level=logging.INFO,

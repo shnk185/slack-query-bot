@@ -1,10 +1,10 @@
 import logging
-from sqlalchemy import select
+
 import httpx
+from sqlalchemy import select
 
 import service.embedding_ai
 import service.test_portal
-
 from db.db import SessionLocal
 from db.models import Chunk
 

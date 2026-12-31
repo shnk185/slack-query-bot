@@ -1,9 +1,10 @@
 from datetime import datetime
 
-from sqlalchemy.orm import Mapped, mapped_column
 from pgvector.sqlalchemy import VECTOR
-from db.db import Base
 from sqlalchemy import func, DateTime, Text, Integer, UniqueConstraint, Index, Boolean
+from sqlalchemy.orm import Mapped, mapped_column
+
+from db.db import Base
 
 
 class Document(Base):

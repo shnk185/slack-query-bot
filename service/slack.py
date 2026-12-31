@@ -7,15 +7,13 @@ import uuid
 
 import httpx
 from fastapi import Request
-from sqlalchemy import select, Numeric, cast
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTasks
 
+import service.chat_ai
 from db.db import SessionLocal
 from db.models import Message, SlackConversationMapping, MessageBlock
-from schemas.chat import ChatMessage
-
-import service.chat_ai
 from tool import tool_expose
 
 SLACK_SIGNING_SECRET = os.environ.get("SLACK_SIGNING_SECRET")
@@ -84,26 +82,6 @@ async def handle_message(body: dict, bot_user_id: str, db: AsyncSession, backgro
         background_tasks.add_task(respond_to_user, channel, thread_ts, bot_user_id, user, conversation_uuid, client)
         return ""
     return ""
-
-
-async def fetch_conversation(bot_user_id: str, message_id: int) -> list[ChatMessage]:
-    async with SessionLocal() as db:
-        message = await db.get(Message, message_id)
-        if message is None:
-            return []
-
-        stmt = (select(Message)
-                .where(
-            Message.channel_id == message.channel_id,
-            Message.thread_ts == message.thread_ts,
-            Message.user_id.in_([message.user_id, bot_user_id]),
-        ).order_by(cast(Message.ts, Numeric(20, 6)).asc()))
-        history = (await db.scalars(stmt)).all()
-
-    logging.info(f"fetched chat of length {len(history)} for message_id: {message_id}")
-    return [ChatMessage(text=item.text, channel_id=item.channel_id,
-                        thread_ts=item.thread_ts, ts=item.ts,
-                        user_id=item.user_id) for item in history]
 
 
 async def post_message_to_chat(response: str, channel_id: str, thread_ts: str, client: httpx.AsyncClient, bot_user_id: str):

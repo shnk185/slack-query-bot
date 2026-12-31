@@ -4,9 +4,8 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 
-from schemas.chat import ChatMessage
-import service.slack as slack
 import service.chat_ai as chat_ai
+import service.slack as slack
 import service.test_portal as test_portal
 
 

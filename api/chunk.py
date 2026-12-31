@@ -1,9 +1,9 @@
 import logging
-import service.chunk
 
 from fastapi import APIRouter, Depends, Request, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import service.chunk
 from db.db import get_db
 
 router = APIRouter(prefix="/chunks", tags=["chunks"])
