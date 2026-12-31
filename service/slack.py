@@ -7,12 +7,12 @@ import uuid
 
 import httpx
 from fastapi import Request
+from langgraph.types import Checkpointer
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTasks
 
-import service.chat_ai
 from db.db import SessionLocal
 from db.models import Message, SlackConversationMapping, MessageBlock
 from service import agent_graph
@@ -63,7 +63,7 @@ async def fetch_slack_conversation_uuid(channel_id: str, thread_ts: str, user_id
         return res.conversation_uuid
 
 
-async def handle_message(body: dict, bot_user_id: str, db: AsyncSession, background_tasks: BackgroundTasks, client: httpx.AsyncClient):
+async def handle_message(body: dict, bot_user_id: str, db: AsyncSession, background_tasks: BackgroundTasks, client: httpx.AsyncClient, checkpointer: Checkpointer):
     event = body["event"]
     if "text" in event and bot_user_id in event["text"]:
         text = event["text"].replace(f"<@{bot_user_id}>", "")
@@ -82,7 +82,7 @@ async def handle_message(body: dict, bot_user_id: str, db: AsyncSession, backgro
         await db.flush()
         await db.commit()
         logging.info(f"saved message with id {message.id} in db")
-        background_tasks.add_task(respond_to_user, channel, thread_ts, bot_user_id, user, conversation_uuid, client)
+        background_tasks.add_task(respond_to_user, channel, thread_ts, bot_user_id, user, conversation_uuid, client, checkpointer)
         return ""
     return ""
 
@@ -116,6 +116,14 @@ async def fetch_message_blocks(conversation_uuid: str):
     logging.info(f"fetched chat of length {len(history)} for conversation_uuid: {conversation_uuid}")
     return [json.loads(m.message) for m in history]
 
+async def fetch_last_message_block(conversation_uuid: str):
+    async with (SessionLocal() as db):
+        stmt = select(MessageBlock).where(MessageBlock.conversation_uuid == conversation_uuid).order_by(MessageBlock.id.desc()).limit(1)
+        history = (await db.scalars(stmt)).all()
+
+    logging.info(f"fetched last message for conversation_uuid: {conversation_uuid}")
+    return [json.loads(m.message) for m in history]
+
 
 async def persist_message_block(conversation_uuid: str, message: str):
     async with (SessionLocal() as db):
@@ -125,10 +133,10 @@ async def persist_message_block(conversation_uuid: str, message: str):
         await db.commit()
 
 
-async def respond_to_user(channel_id: str, thread_ts: str, bot_user_id: str, user_id: str, conversation_uuid: str, client: httpx.AsyncClient):
-    message_blocks = await fetch_message_blocks(conversation_uuid)
+async def respond_to_user(channel_id: str, thread_ts: str, bot_user_id: str, user_id: str, conversation_uuid: str, client: httpx.AsyncClient, checkpointer: Checkpointer):
+    message_blocks = await fetch_last_message_block(conversation_uuid)
     tools = await tool_expose.get_all_tool_definition()
-    graph = await agent_graph.build_agent_graph(client, tools, user_id, conversation_uuid, persist_message_block)
+    graph = await agent_graph.build_agent_graph(client, tools, user_id, conversation_uuid, persist_message_block, checkpointer)
     result = await graph.ainvoke({"messages": message_blocks, "seen": {}, "rounds": 0},
                                  config={"configurable": {"thread_id": conversation_uuid}, "recursion_limit": 12})
     text = result["messages"][-1].get("content") or "I couldn't complete that request. Please try again."
@@ -146,7 +154,7 @@ async def process_webhook(request: Request, db: AsyncSession, background_tasks: 
     elif "event_callback" == payload_type:
         if "event" in body and "type" in body["event"] and "message" == body["event"]["type"]:
             try:
-                return await handle_message(body, request.app.state.bot_user_id, db, background_tasks, request.app.state.http_client)
+                return await handle_message(body, request.app.state.bot_user_id, db, background_tasks, request.app.state.http_client, request.app.state.checkpointer)
             except IntegrityError:
                 return ""
     return ""

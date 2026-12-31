@@ -3,6 +3,7 @@ import time
 from unittest.mock import AsyncMock, patch
 
 import httpx
+from langgraph.checkpoint.memory import MemorySaver
 
 import service.chat_ai as chat_ai
 import service.slack as slack
@@ -30,7 +31,7 @@ async def test_fetch_gigs_once():
     async with httpx.AsyncClient() as client:
         with (
             patch.object(chat_ai, "MODEL", os.environ.get("MODEL", "gemma4:e2b")),
-            patch.object(slack.service.chat_ai, "chat_thread", chat_spy),
+            patch.object(slack.service.chat_ai, chat_ai.chat_thread, chat_spy),
             patch.object(slack.tool_expose.fetch_gigs, "execute", execute_spy),
             patch.object(test_portal, "fetch_slack_user", AsyncMock(return_value={"id": 3})),
             patch.object(test_portal, "fetch_gigs", portal_fetch_gigs),
@@ -39,7 +40,7 @@ async def test_fetch_gigs_once():
             patch.object(slack, "save_chat_response", AsyncMock()),
             patch("builtins.print"),
         ):
-            await slack.respond_to_user("channel_id", "thread_ts", "bot_user", "user_id_1", "conv_id_1", client)
+            await slack.respond_to_user("channel_id", "thread_ts", "bot_user", "user_id_1", "conv_id_1", client, MemorySaver())
 
     elapsed = time.monotonic() - started
     posted = post_message.await_args.args[0]

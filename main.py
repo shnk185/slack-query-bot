@@ -1,8 +1,10 @@
 import logging
+import os
 from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
 from api.chunk import router as chunk_router
 from api.document import router as document_router
@@ -14,9 +16,13 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s %(message)s"
 )
 
+LANG_GRAPH_DB_URL = os.environ.get("LANG_GRAPH_DB_URL", "")
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    async with httpx.AsyncClient() as http_client:
+    async with httpx.AsyncClient() as http_client, AsyncPostgresSaver.from_conn_string(LANG_GRAPH_DB_URL) as checkpointer:
+        await checkpointer.setup()
+        app.state.checkpointer = checkpointer
         app.state.http_client = http_client
         app.state.bot_user_id = await whoami(app.state.http_client)
         yield

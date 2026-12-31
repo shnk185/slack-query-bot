@@ -1,10 +1,11 @@
 import json
 import operator
+
+from langgraph.types import Checkpointer
 from typing_extensions import TypedDict
 from typing import Annotated
 
 import httpx
-from langgraph.checkpoint.memory import MemorySaver
 from langgraph.constants import END, START
 from langgraph.graph import StateGraph
 
@@ -17,7 +18,7 @@ class AgentState(TypedDict):
     seen: dict
     rounds: int
 
-async def build_agent_graph(client: httpx.AsyncClient, tools: list[dict], user_id: str, conversation_uuid: str, persist_block):
+async def build_agent_graph(client: httpx.AsyncClient, tools: list[dict], user_id: str, conversation_uuid: str, persist_block, checkpointer: Checkpointer):
     async def llm_node(state: AgentState):
         response = await service.chat_ai.chat_thread(state["messages"], client, tools)
         await persist_block(conversation_uuid, json.dumps(response))
@@ -50,4 +51,4 @@ async def build_agent_graph(client: httpx.AsyncClient, tools: list[dict], user_i
     graph.add_edge(START, "llm")
     graph.add_conditional_edges("llm", route, {"tools": "tools", END: END})
     graph.add_edge("tools", "llm")
-    return graph.compile(checkpointer=MemorySaver())
+    return graph.compile(checkpointer=checkpointer)
