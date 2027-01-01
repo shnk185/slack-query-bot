@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -9,14 +10,14 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from api.chunk import router as chunk_router
 from api.document import router as document_router
 from api.slack import router as slack_router
-from service.slack import whoami
+from service.slack import whoami, resume_unfinished_threads
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s %(name)s %(message)s"
 )
 
-LANG_GRAPH_DB_URL = os.environ.get("LANG_GRAPH_DB_URL", "")
+LANG_GRAPH_DB_URL = os.environ["LANG_GRAPH_DB_URL"]
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -25,6 +26,7 @@ async def lifespan(app: FastAPI):
         app.state.checkpointer = checkpointer
         app.state.http_client = http_client
         app.state.bot_user_id = await whoami(app.state.http_client)
+        task = asyncio.create_task(resume_unfinished_threads(checkpointer, http_client, app.state.bot_user_id))
         yield
 app = FastAPI(lifespan=lifespan)
 

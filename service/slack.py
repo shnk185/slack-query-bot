@@ -144,6 +144,39 @@ async def respond_to_user(channel_id: str, thread_ts: str, bot_user_id: str, use
     await save_chat_response(chat_response)
 
 
+async def resume_unfinished_threads(checkpointer: Checkpointer, client: httpx.AsyncClient, bot_user_id: str):
+    thread_ids = []
+    async for checkpoint_tuple in checkpointer.alist(None):
+        thread_id = checkpoint_tuple.config["configurable"]["thread_id"]
+        if thread_id not in thread_ids:
+            thread_ids.append(thread_id)
+
+    tools = await tool_expose.get_all_tool_definition()
+    for thread_id in thread_ids:
+        async with SessionLocal() as db:
+            stmt = select(SlackConversationMapping).where(SlackConversationMapping.conversation_uuid == thread_id)
+            mapping = (await db.scalars(stmt)).first()
+        if mapping is None:
+            continue
+
+        graph = await agent_graph.build_agent_graph(client, tools, mapping.user_id, thread_id, persist_message_block, checkpointer)
+        config = {"configurable": {"thread_id": thread_id}, "recursion_limit": 12}
+        snapshot = await graph.aget_state(config)
+        if not snapshot.next:
+            continue
+
+        try:
+            result = await graph.ainvoke(None, config=config, durability="sync")
+        except Exception:
+            logging.exception(f"resume failed for thread {thread_id}")
+            continue
+
+        text = result["messages"][-1].get("content") or "I couldn't complete that request. Please try again."
+        chat_response = await post_message_to_chat(text, mapping.channel_id, mapping.thread_ts, client, bot_user_id)
+        await save_chat_response(chat_response)
+
+
+
 async def process_webhook(request: Request, db: AsyncSession, background_tasks: BackgroundTasks):
     body = await request.json()
     print(body)
