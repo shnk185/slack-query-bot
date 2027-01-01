@@ -1,3 +1,4 @@
+import datetime
 import logging
 import os
 
@@ -9,6 +10,7 @@ MODEL = "gemma4:e2b"
 async def chat_thread(message_blocks, client: httpx.AsyncClient, tools: list):
     with open("prompts/query_bot.txt", "r") as f:
         prompt = f.read()
+    prompt = prompt.replace("{CURRENT_DATE_TIME}", str(datetime.datetime.now()))
     messages = [{"role": "system", "content": prompt}]
     messages.extend(message_blocks)
     print(messages)
