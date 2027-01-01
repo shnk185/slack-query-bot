@@ -1,1 +1,0 @@
-* clarification eval: refund 4000 usd to me (with no other context)
