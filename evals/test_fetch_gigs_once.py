@@ -31,12 +31,13 @@ async def test_fetch_gigs_once():
     async with httpx.AsyncClient() as client:
         with (
             patch.object(chat_ai, "MODEL", os.environ.get("MODEL", "gemma4:e2b")),
-            patch.object(slack.service.chat_ai, chat_ai.chat_thread, chat_spy),
+            patch.object(chat_ai, "chat_thread", chat_spy),
             patch.object(slack.tool_expose.fetch_gigs, "execute", execute_spy),
             patch.object(test_portal, "fetch_slack_user", AsyncMock(return_value={"id": 3})),
             patch.object(test_portal, "fetch_gigs", portal_fetch_gigs),
-            patch.object(slack, "fetch_message_blocks", AsyncMock(return_value=history)),
+            patch.object(slack, "fetch_last_message_block", AsyncMock(return_value=history)),
             patch.object(slack, "post_message_to_chat", post_message),
+            patch.object(slack, "persist_message_block", AsyncMock()),
             patch.object(slack, "save_chat_response", AsyncMock()),
             patch("builtins.print"),
         ):
