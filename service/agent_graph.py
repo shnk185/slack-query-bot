@@ -1,7 +1,7 @@
 import json
 import operator
 
-from langgraph.types import Checkpointer
+from langgraph.types import Checkpointer, RetryPolicy
 from typing_extensions import TypedDict
 from typing import Annotated
 
@@ -46,7 +46,7 @@ async def build_agent_graph(client: httpx.AsyncClient, tools: list[dict], user_i
         return END
 
     graph = StateGraph(AgentState)
-    graph.add_node("llm", llm_node)
+    graph.add_node("llm", llm_node, retry_policy=RetryPolicy(max_attempts=3))
     graph.add_node("tools", tool_node)
     graph.add_edge(START, "llm")
     graph.add_conditional_edges("llm", route, {"tools": "tools", END: END})
