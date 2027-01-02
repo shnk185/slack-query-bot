@@ -20,6 +20,7 @@ async def execute(query: str, client: httpx.AsyncClient):
         )
         chunks = result.all()
         retrievals = [chunk.content for chunk in chunks]
+        logging.info(f"query: {query}, retrieval ids: {[chunk.id for chunk in chunks]}")
         logging.info(f"retrievals: {retrievals}")
 
     if not chunks:

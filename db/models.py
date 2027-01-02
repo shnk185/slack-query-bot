@@ -20,6 +20,7 @@ class Chunk(Base):
     sequence_number: Mapped[int] = mapped_column(Integer)
     content: Mapped[str] = mapped_column(Text)
     vector_content: Mapped[list[float]] = mapped_column(VECTOR(768))
+    length: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 class Message(Base):

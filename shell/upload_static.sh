@@ -1,4 +1,4 @@
-for file in ../docs_static/*.txt; do
+for file in docs_static/*.txt; do
   curl --fail-with-body \
     --request POST \
     --url http://localhost:8000/api/documents \

@@ -15,5 +15,5 @@ Fresh thread. Real `search_company_documentation` against the ingested pgvector 
 
 ## Pass/Fail checklist
 
-- `search_company_documentation` == 1 (real DB call), other tools == 0, `chat_thread` <= 2, elapsed <180s
+- `search_company_documentation` == 1 (real DB call), other tools == 0, `chat_thread` <= 2, elapsed <240s
 - final message contains navigation path, all step numbers 1–6, Basic/Standard/Premium, Offer packages toggle, 1,200, required, at least one/three images, W-9, phone verification

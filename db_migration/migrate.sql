@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS chunks
 document_id INTEGER NOT NULL,
 sequence_number INTEGER NOT NULL,
  content TEXT NOT NULL,
+length INTEGER NOT NULL,
 vector_content VECTOR(768) NOT NULL,
  created_at TIMESTAMPTZ NOT NULL DEFAULT now());
 

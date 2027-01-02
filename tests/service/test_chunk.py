@@ -1,4 +1,4 @@
-from service.chunk import chunk_with_overlap
+from service.chunk import chunk_with_overlap, structured_chunks
 
 
 async def test_chunk_with_overlap():
