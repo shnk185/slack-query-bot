@@ -11,6 +11,7 @@ document_id INTEGER NOT NULL,
 sequence_number INTEGER NOT NULL,
  content TEXT NOT NULL,
 length INTEGER NOT NULL,
+title TEXT,
 vector_content VECTOR(768) NOT NULL,
  created_at TIMESTAMPTZ NOT NULL DEFAULT now());
 

@@ -1,7 +1,6 @@
 import logging
 
 import httpx
-import re
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -49,6 +48,19 @@ async def heading_level(split: str):
         return 1
     return -1
 
+
+async def heading_without_level(line: str):
+    level = await heading_level(line)
+    return line[level+1:]
+
+async def get_section_title(headings: list[str]):
+    res = ""
+    for i in range(5):
+        if headings[i] != "":
+            res += headings[i] + " > "
+    return res[:-3]
+
+
 async def structured_chunks(content):
     top_level_splits = await chunk_by_section(content)
     splits_with_metadata = []
@@ -57,25 +69,11 @@ async def structured_chunks(content):
 
     res = []
     headings = ["", "", "", "", "", "", ""]
-    prev_level = splits_with_metadata[0]["heading_level"]
-    headings[prev_level] = splits_with_metadata[0]["heading"]
-    buffer = splits_with_metadata[0]["text"]
-    prev = ""
-    for split in splits_with_metadata[1:]:
-        if len(split["text"]) + len(buffer) < CHUNK_CHAR_SIZE and prev_level <= split["heading_level"]:
-            headings[split["heading_level"]] = split["heading"]
-            for i in range(split["heading_level"]+1, len(headings)):
-                headings[i] = ""
-            prev_level = split["heading_level"]
-            buffer += split["text"]
-        else:
-            res.append(prev + buffer)
-            headings[split["heading_level"]] = split["heading"]
-            for i in range(split["heading_level"]+1, len(headings)):
-                headings[i] = ""
-            prev = '>'.join(headings)
-            buffer = split["text"]
-            prev_level = split["heading_level"]
+    for split in splits_with_metadata:
+        headings[split["heading_level"]] = await heading_without_level(split["heading"])
+        for i in range(split["heading_level"]+1, len(headings)):
+            headings[i] = ""
+        res.append({"title": await get_section_title(headings), "text": split["text"]})
     return res
 
 
@@ -88,8 +86,10 @@ async def refresh_chunks(client: httpx.AsyncClient):
                 raise ValueError("Doc does not exist")
             chunks = await structured_chunks(doc.content)
             for i, chunk in enumerate(chunks):
-                vector = await service.embedding_ai.fetch_embedding(chunk, client)
-                chunk_data = Chunk(document_id=doc_id, sequence_number=i, content=chunk, vector_content=vector, length=len(chunk))
+                embedding_chunk = f"title: {chunk["title"]} | text: {chunk["title"]  + " " + chunk["text"]}"
+                content = chunk["text"]
+                vector = await service.embedding_ai.fetch_embedding(embedding_chunk, client)
+                chunk_data = Chunk(document_id=doc_id, sequence_number=i, content=content, vector_content=vector, length=len(content), title=chunk["title"])
                 db.add(chunk_data)
                 await db.flush()
                 await db.commit()

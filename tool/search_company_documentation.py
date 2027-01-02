@@ -13,13 +13,14 @@ TOOL_DESCRIPTION = "searches company documentation given a text query. first one
 TOOL_PARAMS = "query str mandatory"
 
 async def execute(query: str, client: httpx.AsyncClient):
-    query_vector = await service.embedding_ai.fetch_embedding(query, client)
+    gemma_query = f"task: search result | query: {query}"
+    query_vector = await service.embedding_ai.fetch_embedding(gemma_query, client)
     async with SessionLocal() as db:
         result = await db.scalars(
-            select(Chunk).order_by(Chunk.vector_content.cosine_distance(query_vector)).limit(5)
+            select(Chunk).order_by(Chunk.vector_content.cosine_distance(query_vector)).limit(20)
         )
         chunks = result.all()
-        retrievals = [chunk.content for chunk in chunks]
+        retrievals = [chunk.title + " " + chunk.content for chunk in chunks]
         logging.info(f"query: {query}, retrieval ids: {[chunk.id for chunk in chunks]}")
         logging.info(f"retrievals: {retrievals}")
 

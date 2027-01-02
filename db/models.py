@@ -21,6 +21,7 @@ class Chunk(Base):
     content: Mapped[str] = mapped_column(Text)
     vector_content: Mapped[list[float]] = mapped_column(VECTOR(768))
     length: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 class Message(Base):
